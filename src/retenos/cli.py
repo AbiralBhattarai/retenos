@@ -8,6 +8,13 @@ import sys
 
 from retenos import __version__
 
+_STDIO_HINT = (
+    f"retenos {__version__}: MCP server running on stdio, waiting for a client.\n"
+    "Add it to your MCP client (e.g. `claude mcp add retenos -- uvx retenos`).\n"
+    "Run `retenos ui` for the web app, or `retenos --help` for other commands.\n"
+    "Press Ctrl+C to exit."
+)
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -30,7 +37,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in (None, "serve"):
         from retenos.server import run_stdio
 
-        run_stdio()
+        if sys.stdin.isatty():
+            # stdout carries the MCP protocol, so the hint goes to stderr.
+            print(_STDIO_HINT, file=sys.stderr)
+        with contextlib.suppress(KeyboardInterrupt):
+            run_stdio()
         return 0
 
     from retenos.errors import RetenosError

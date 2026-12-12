@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.2]
+
+### Changed
+- Running `retenos` directly in a terminal now prints a short note to stderr saying the server is waiting for an MCP client, and Ctrl+C exits without a traceback. Output to MCP clients is unchanged.
+
 ## [0.1.1]
 
 ### Changed
