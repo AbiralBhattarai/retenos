@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="retenos-token" content="__RETENOS_TOKEN__">
+<title>Retenos</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside id="nav" class="nav" aria-label="Study material"></aside>
+  <div class="scrim" data-close-nav hidden></div>
+  <div class="maincol">
+    <header class="mobilebar">
+      <button class="iconbtn" data-open-nav aria-label="Open navigation" aria-controls="nav" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>Retenos</a>
+    </header>
+    <main id="view" aria-live="polite"></main>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>
