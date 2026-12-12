@@ -19,6 +19,7 @@ from retenos.extract.image import image_png
 from retenos.extract.pdf import render_page_png
 from retenos.extract.video import fetch_transcript, link_at, parse_timestamp
 from retenos.models import UnitContent
+from retenos.structure import main_content_range
 
 # About 8k tokens of text per read_section call.
 READ_BUDGET_CHARS = 30_000
@@ -46,6 +47,10 @@ class Section:
     body: str
     images: list[tuple[str, bytes]] = field(default_factory=list)
     next_cursor: str | None = None
+
+
+def _blank(ref: str | int | None) -> bool:
+    return ref is None or str(ref).strip() == ""
 
 
 def sha256_file(path: Path) -> str:
@@ -170,6 +175,19 @@ class Retenos:
             titled = [{"title": u["title"], name: u["label"]} for u in units if u["title"]]
             if titled:
                 out["toc"] = titled[:300]
+        if units:
+            body_s, body_e = self.main_content(doc, units)
+            if (body_s, body_e) != (0, len(units) - 1):
+                out["main_content"] = {
+                    "start": units[body_s]["label"],
+                    "end": units[body_e]["label"],
+                    "note": (
+                        "Reads and summaries default to the main content, skipping front matter "
+                        "(preface, contents) and back matter (index, bibliography). Pass "
+                        f"start='{units[0]['label']}' or end='{units[-1]['label']}' "
+                        "to include them."
+                    ),
+                }
         if doc["kind"] == "pdf" and units and any(not u["label"].isdigit() for u in units):
             out["note"] = (
                 "Pages use the printed page labels (e.g. roman numerals for front matter). "
@@ -265,9 +283,21 @@ class Retenos:
         sample = ", ".join(u["label"] for u in units[:5])
         raise RetenosError(f"Could not find '{ref}'. Use a label such as {sample}, or a TOC title.")
 
+    def main_content(self, doc: dict, units: list[dict]) -> tuple[int, int]:
+        """Indices of the main body, without front matter (preface, contents) or back matter."""
+        return main_content_range(doc["kind"], units, json.loads(doc["toc_json"] or "[]"))
+
     def _range(self, doc: dict, units: list[dict], start, end) -> tuple[int, int]:
-        s = self.resolve(doc, units, start, 0)
-        e = self.resolve(doc, units, end, len(units) - 1)
+        """Resolve a range. Omitted ends default to the main content, not the first/last unit."""
+        body_s, body_e = self.main_content(doc, units) if units else (0, 0)
+        s = self.resolve(doc, units, start, body_s)
+        e = self.resolve(doc, units, end, body_e)
+        # An explicit end inside the front matter (or start inside the back matter) means the
+        # caller wants that part, so the omitted side falls back to the document's edge.
+        if _blank(start) and e < s:
+            s = 0
+        if _blank(end) and s > e:
+            e = len(units) - 1
         if s > e:
             s, e = e, s
         return s, e
@@ -392,6 +422,9 @@ class Retenos:
             if s != e
             else f"{doc['title']} - {name} {first}"
         )
+        skipped = self._skipped_note(units, s, e, start, end, name) if not cursor else ""
+        if skipped:
+            header += f"\n{skipped}"
         if next_cursor:
             header += (
                 f"\nMore text remains. Call read_section again with the same range and "
@@ -402,6 +435,26 @@ class Retenos:
         return Section(
             header=header, body="\n\n".join(parts), images=images, next_cursor=next_cursor
         )
+
+    @staticmethod
+    def _skipped_note(units: list[dict], s: int, e: int, start, end, name: str) -> str:
+        """Say which front/back matter a default range left out, and how to include it."""
+        notes = []
+        if _blank(start) and s > 0:
+            a, b = units[0]["label"], units[s - 1]["label"]
+            notes.append(
+                f"Skipped front matter ({name}s {a}-{b}); pass start='{a}' to include it."
+                if a != b
+                else f"Skipped front matter ({name} {a}); pass start='{a}' to include it."
+            )
+        if _blank(end) and e < len(units) - 1:
+            a, b = units[e + 1]["label"], units[-1]["label"]
+            notes.append(
+                f"Skipped back matter ({name}s {a}-{b}); pass end='{b}' to include it."
+                if a != b
+                else f"Skipped back matter ({name} {a}); pass end='{b}' to include it."
+            )
+        return " ".join(notes)
 
     # --- progress --------------------------------------------------------
 

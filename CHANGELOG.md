@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1]
+
+### Changed
+- Reads and summaries without a range now cover only the main content. Front matter (cover, contents, preface, acknowledgements) and back matter (index, bibliography, notes) are skipped. Detection uses the table of contents, section titles and roman-numeral page labels. Pass an explicit `start`/`end` to include them.
+- `get_document` reports the detected `main_content` range, and `read_section` says what it skipped.
+
 ## [0.1.0]
 
 ### Added

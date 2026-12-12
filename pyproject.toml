@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "retenos"
-version = "0.1.0"
+version = "0.1.1"
 description = "MCP server that turns your AI study sessions into flashcards and summaries, reviewed in a local spaced-repetition web app."
 readme = "README.md"
 license = "GPL-3.0-or-later"

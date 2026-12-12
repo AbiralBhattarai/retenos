@@ -68,6 +68,18 @@ def test_read_section_is_lazy_and_bounded(app, pdf_file):
     assert extracted == ["1", "2"]
 
 
+def test_default_range_skips_front_matter(app, pdf_file):
+    doc_id = app.add_document(str(pdf_file))["id"]
+    described = app.describe(doc_id)
+    assert described["main_content"]["start"] == "1"
+    section = app.read_section(doc_id)
+    assert "=== page 1 ===" in section.body and "page i " not in section.body
+    assert "Skipped front matter (pages i-ii)" in section.header
+    assert "=== page i ===" in app.read_section(doc_id, "i", "1").body
+    assert app.read_section(doc_id, end="ii").body.startswith("=== page i ===")
+    assert app.save_summary(doc_id, "# All")["range"] == ["1", "6"]
+
+
 def test_read_section_chunks_large_ranges(app, pdf_factory, monkeypatch):
     monkeypatch.setattr(service_mod, "READ_BUDGET_CHARS", 4_000)
     path = pdf_factory("big.pdf", pages=12, words_per_page=300)

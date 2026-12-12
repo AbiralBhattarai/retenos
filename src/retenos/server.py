@@ -35,6 +35,9 @@ Workflow:
    record_review with again/hard/good/easy.
 Page references use the document's printed labels (e.g. "xii" or "17"), timestamps for videos
 (e.g. "12:30"), or a TOC title.
+Without start/end, reads and summaries cover the main content only: front matter (cover,
+contents, preface) and back matter (index, bibliography) are skipped. get_document shows the
+main_content range; pass an explicit start/end to include the rest.
 """
 
 mcp = MCPServer(name="retenos", version=__version__, instructions=INSTRUCTIONS)
@@ -120,7 +123,8 @@ async def read_section(
     """Read the text of a range of units, about 8k tokens per call.
 
     start/end are labels ('17', 'xii'), timestamps ('12:30'), TOC titles or positions; they
-    default to the first and last unit. Scanned pages come back as images to read visually.
+    default to the main content, skipping front matter (preface, contents) and back matter
+    (index, bibliography). Scanned pages come back as images to read visually.
     If the result says more text remains, call again with the same range and the given cursor.
     """
     section = await run(service().read_section, doc_id, start, end, cursor)
@@ -183,14 +187,17 @@ async def save_summary(
     """Save a Markdown summary for a range (a page, chapters, or the whole document).
 
     Use partial=true for chunk summaries of a long range; they are reused later but hidden
-    from the UI list.
+    from the UI list. Without start/end the range is the main content (no preface or index).
     """
     return await run(service().save_summary, doc_id, markdown, start, end, title, partial)
 
 
 @mcp.tool(structured_output=False)
 async def get_summaries(doc_id: int, start: str | None = None, end: str | None = None) -> dict:
-    """Saved summaries that overlap a range, plus which parts are covered and which are missing."""
+    """Saved summaries that overlap a range, plus which parts are covered and which are missing.
+
+    Without start/end the range is the main content, skipping front and back matter.
+    """
     return await run(service().get_summaries, doc_id, start, end)
 
 
@@ -257,7 +264,8 @@ def make_flashcards(doc_id: int, start: str = "", end: str = "") -> str:
    - One fact per card. Prefer "why" and "how" questions over trivia.
    - Use cloze cards ({{{{c1::term}}}}) for definitions, lists and key terms.
    - Set unit to the page/section label and quote to a short exact sentence from the text.
-   - Skip tables of contents, references and acknowledgements.
+   - Skip front and back matter: cover, copyright, contents, preface, acknowledgements,
+     references and index.
 3. Tell the user how many cards were saved and offer the review link from open_ui."""
 
 
