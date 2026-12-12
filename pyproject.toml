@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "retenos"
+version = "0.1.0"
+description = "MCP server that turns your AI study sessions into flashcards and summaries, reviewed in a local spaced-repetition web app."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Abiral Bhattarai" }]
+requires-python = ">=3.11"
+keywords = ["mcp", "model-context-protocol", "flashcards", "spaced-repetition", "anki", "study", "claude"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Education",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Education",
+    "Typing :: Typed",
+]
+dependencies = [
+    "fpdf2>=2.8.9",
+    "fsrs>=6.3.4",
+    "genanki>=0.13.1",
+    "markdown-it-py>=4.3.0",
+    "mcp>=2.3.0,<3",
+    "pillow>=12.3.0",
+    "pypdf>=7.3.1",
+    "pypdfium2>=5.15.2",
+    "python-docx>=1.2.0",
+    "starlette>=1.7.0",
+    "uvicorn>=0.54.0",
+    "yt-dlp>=2026.12.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/AbiralBhattarai/retenos"
+Repository = "https://github.com/AbiralBhattarai/retenos"
+Issues = "https://github.com/AbiralBhattarai/retenos/issues"
+Changelog = "https://github.com/AbiralBhattarai/retenos/blob/main/CHANGELOG.md"
+
+[project.scripts]
+retenos = "retenos.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "reportlab>=5.1.0",
+    "ruff>=0.17.7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/retenos"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/retenos", "tests", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
