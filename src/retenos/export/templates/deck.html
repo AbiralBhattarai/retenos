@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__RETENOS_TITLE__ · Retenos deck</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #e3e1da;
+    --accent: #2f6b4f; --accent-ink: #ffffff; --again: #b3412e; --hard: #a66a12; --good: #2f6b4f; --easy: #2a5d8f;
+    --radius: 14px; --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151513; --surface: #1f1f1c; --ink: #ecebe6; --muted: #9c9b94; --line: #33322e;
+      --accent: #6fbf95; --accent-ink: #10231a; --again: #e07a66; --hard: #d9a24a; --good: #6fbf95; --easy: #7fb0e0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--font); }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; margin: 16px 0 24px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 32px 28px; min-height: 240px; display: flex; flex-direction: column; gap: 18px; }
+  .front, .back { font-size: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .back { border-top: 1px solid var(--line); padding-top: 18px; }
+  .cloze { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+    border-radius: 6px; padding: 0 6px; font-weight: 600; }
+  .blank { color: var(--muted); letter-spacing: .1em; }
+  .source { color: var(--muted); font-size: 13px; }
+  .quote { color: var(--muted); font-size: 14px; border-left: 3px solid var(--line); padding-left: 12px; font-style: italic; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.hard { color: var(--again); border-color: currentColor; } .tag.medium { color: var(--hard); border-color: currentColor; }
+  .tag.easy { color: var(--good); border-color: currentColor; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 12px 10px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .primary { grid-column: 1 / -1; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .again { color: var(--again); } .hard { color: var(--hard); } .good { color: var(--good); } .easy { color: var(--easy); }
+  .key { display: block; font-size: 11px; color: var(--muted); }
+  .done { text-align: center; padding: 48px 12px; }
+  footer { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; }
+  footer button { font-size: 14px; padding: 8px 12px; }
+  @media (max-width: 480px) { .actions { grid-template-columns: repeat(2, 1fr); } .card { padding: 24px 18px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title"></h1>
+    <span class="meta" id="count"></span>
+  </header>
+  <div class="bar"><span id="progress"></span></div>
+  <section id="stage" aria-live="polite"></section>
+  <footer>
+    <button id="study-all" type="button">Study all cards now</button>
+    <button id="reset" type="button">Reset my progress</button>
+    <button id="download" type="button">Download deck (.json)</button>
+  </footer>
+</main>
+<script type="application/json" id="retenos-deck">/*__RETENOS_DECK__*/</script>
+<script>
+(() => {
+  const deck = JSON.parse(document.getElementById("retenos-deck").textContent);
+  const KEY = "retenos-deck:" + deck.id;
+  const DAY = 86400000;
+  const store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+  const cards = deck.cards.map((c, i) => ({ ...c, key: String(i) }));
+  const state = (c) => store[c.key] || (store[c.key] = { due: 0, interval: 0, ease: 2.5, reviews: 0, lapses: 0 });
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const cloze = (text, reveal) => esc(text).replace(/\{\{c\d+::(.+?)(?:::(.+?))?\}\}/gs, (_, answer, hint) =>
+    reveal ? `<span class="cloze">${answer}</span>` : `<span class="cloze blank">[${hint || "…"}]</span>`);
+  const difficulty = (s) => {
+    if (!s.reviews) return "new";
+    const rate = s.lapses / s.reviews;
+    return rate > 0.4 || s.ease < 1.8 ? "hard" : rate > 0.15 || s.ease < 2.3 ? "medium" : "easy";
+  };
+
+  document.getElementById("title").textContent = deck.title;
+  document.title = deck.title + " · Retenos deck";
+  const stage = document.getElementById("stage");
+  let queue = [], current = null, revealed = false, cram = false;
+
+  function build() {
+    const now = Date.now();
+    queue = cards.filter((c) => cram || state(c).due <= now).sort((a, b) => state(a).due - state(b).due);
+  }
+  function stats() {
+    const now = Date.now();
+    const due = cards.filter((c) => state(c).due <= now).length;
+    const learned = cards.filter((c) => state(c).reviews > 0).length;
+    document.getElementById("count").textContent = `${due} due · ${learned}/${cards.length} studied`;
+    document.getElementById("progress").style.width = `${Math.round(100 * learned / cards.length)}%`;
+  }
+  function render() {
+    stats();
+    if (!queue.length) build();
+    current = queue[0];
+    if (!current) {
+      const next = Math.min(...cards.map((c) => state(c).due));
+      const when = isFinite(next) ? new Date(next).toLocaleString() : "later";
+      stage.innerHTML = `<div class="card done"><div class="front">All caught up.</div><div class="source">Next card due ${esc(when)}.</div></div>`;
+      return;
+    }
+    const s = state(current);
+    const isCloze = current.type === "cloze";
+    const front = isCloze ? cloze(current.front, revealed) : esc(current.front);
+    const level = difficulty(s);
+    let body = `<div class="card"><div><span class="tag ${level}">${level}</span></div><div class="front">${front}</div>`;
+    if (revealed) {
+      if (current.back) body += `<div class="back">${esc(current.back)}</div>`;
+      if (current.quote) body += `<div class="quote">${esc(current.quote)}</div>`;
+      if (current.source) body += `<div class="source">${esc(current.source)}</div>`;
+    }
+    body += `</div><div class="actions">`;
+    body += revealed
+      ? ["again", "hard", "good", "easy"].map((g, i) => `<button type="button" class="${g}" data-grade="${g}">${g[0].toUpperCase() + g.slice(1)}<span class="key">${i + 1}</span></button>`).join("")
+      : `<button type="button" class="primary" data-show>Show answer <span class="key">Space</span></button>`;
+    stage.innerHTML = body + `</div>`;
+  }
+  function grade(g) {
+    const s = state(current), now = Date.now();
+    s.reviews += 1;
+    if (g === "again") { s.lapses += 1; s.interval = 0; s.ease = Math.max(1.3, s.ease - 0.2); s.due = now + 60000; }
+    else {
+      if (g === "hard") { s.ease = Math.max(1.3, s.ease - 0.15); s.interval = Math.max(1, s.interval * 1.2); }
+      if (g === "good") { s.interval = s.interval ? s.interval * s.ease : 1; }
+      if (g === "easy") { s.ease += 0.15; s.interval = s.interval ? s.interval * s.ease * 1.3 : 4; }
+      s.due = now + s.interval * DAY;
+    }
+    save();
+    queue.shift();
+    if (g === "again") queue.push(current);
+    revealed = false;
+    render();
+  }
+  stage.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.hasAttribute("data-show")) { revealed = true; render(); }
+    else if (btn.dataset.grade) grade(btn.dataset.grade);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!current) return;
+    if (!revealed && (e.key === " " || e.key === "Enter")) { e.preventDefault(); revealed = true; render(); }
+    else if (revealed && ["1", "2", "3", "4"].includes(e.key)) grade(["again", "hard", "good", "easy"][+e.key - 1]);
+  });
+  document.getElementById("study-all").onclick = () => { cram = true; build(); revealed = false; render(); };
+  document.getElementById("reset").onclick = () => {
+    if (!confirm("Reset your progress on this deck?")) return;
+    for (const k of Object.keys(store)) delete store[k];
+    save(); cram = false; build(); revealed = false; render();
+  };
+  document.getElementById("download").onclick = () => {
+    const blob = new Blob([JSON.stringify(deck, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (deck.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "deck") + ".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  build();
+  render();
+})();
+</script>
+</body>
+</html>
